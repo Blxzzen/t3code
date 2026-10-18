@@ -8,6 +8,8 @@
 
 <p align="center">The open-source control plane for coding agents.</p>
 
+This fork keeps thread details hidden by default and makes floating browser previews freely movable and resizable over centered chat. See [UI fork installation, updates, and rollback](docs/operations/ui-fork.md).
+
 <p align="center">
   <a href="https://t3.codes/download"><strong>Download</strong></a> ·
   <a href="https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824">iOS</a> ·
