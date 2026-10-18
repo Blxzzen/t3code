@@ -13,6 +13,7 @@ import type {
 export interface ChatCanvasPreview {
   readonly key: string;
   readonly width: number | null;
+  readonly height?: number | null;
   readonly position: PreviewMiniPlayerPosition | null;
   readonly source: PreviewMiniPlayerSize;
   readonly lastInteraction?: PreviewMiniPlayerState["lastInteraction"];
@@ -57,7 +58,14 @@ export function resolveChatCanvasLayout({
   };
   let frame: PreviewMiniPlayerFrame | null = null;
   let overlapsChat = false;
-  if (preview && container.width > 0 && container.height > 0) {
+  // Browser previews float freely over the conversation, composer and details card: nothing
+  // makes room for them, so they never count as overlapping.
+  const floating = preview?.key.startsWith("browser:") === true;
+  if (preview && floating) {
+    if (container.width > 0 && container.height > 0) {
+      frame = resolvePreviewMiniPlayerFrame({ ...preview, container });
+    }
+  } else if (preview && container.width > 0 && container.height > 0) {
     frame = resolvePreviewMiniPlayerFrame({ ...preview, container });
     // Reserve a chat lane only if the preview still has room to drag.
     const minimumPreviewX =
@@ -172,6 +180,7 @@ export function resolveChatCanvasLayout({
     }
   }
   const overlapsDetailsCard = Boolean(
+    !floating &&
     frame &&
     detailsCard &&
     frame.x < detailsCard.right &&
@@ -180,7 +189,7 @@ export function resolveChatCanvasLayout({
   );
   // A wider HTML preview stays centered on the chat column while that fits, and
   // clear of the details card and a mini player the chat column sits beside.
-  const laneEnd = frame ? Math.min(laneRight, frame.x - GAP) : laneRight;
+  const laneEnd = frame && !floating ? Math.min(laneRight, frame.x - GAP) : laneRight;
   const htmlPreviewWidth = overlapsChat ? 0 : Math.min(maxHtmlPreviewWidth, laneEnd - padding);
   const htmlPreview =
     htmlPreviewWidth > chat.width

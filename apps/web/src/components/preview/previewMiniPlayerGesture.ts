@@ -19,6 +19,8 @@ export interface PreviewMiniPlayerGesture {
   readonly direction: BrowserViewportResizeDirection | null;
   /** The source size a resize keeps the frame's shape to until it ends. */
   readonly source: PreviewMiniPlayerSize;
+  /** Resizes each axis independently; Shift holds the shape the frame started with. */
+  readonly freeform?: boolean;
   readonly moved: boolean;
 }
 
@@ -27,6 +29,7 @@ interface GesturePointer {
   readonly buttons: number;
   readonly clientX: number;
   readonly clientY: number;
+  readonly shiftKey?: boolean;
 }
 
 export type PreviewMiniPlayerGestureStep =
@@ -64,8 +67,9 @@ export function stepPreviewMiniPlayerGesture(
       start: gesture.frame,
       direction: gesture.direction,
       delta,
-      source: gesture.source,
+      source: gesture.freeform ? gesture.frame : gesture.source,
       container,
+      lockAspectRatio: !gesture.freeform || pointer.shiftKey === true,
     }),
   };
 }

@@ -135,6 +135,23 @@ function defaultPreviewMiniPlayerWidth(source: PreviewMiniPlayerSize): number {
   );
 }
 
+function fitPreviewMiniPlayerSize(
+  desired: PreviewMiniPlayerSize,
+  max: PreviewMiniPlayerSize,
+): PreviewMiniPlayerSize {
+  return {
+    width: Math.round(
+      Math.min(Math.max(desired.width, PREVIEW_MINI_PLAYER_MIN_SIZE.width), Math.max(1, max.width)),
+    ),
+    height: Math.round(
+      Math.min(
+        Math.max(desired.height, PREVIEW_MINI_PLAYER_MIN_SIZE.height),
+        Math.max(1, max.height),
+      ),
+    ),
+  };
+}
+
 const clampToContainer = (
   position: PreviewMiniPlayerPosition,
   container: PreviewMiniPlayerSize,
@@ -227,6 +244,8 @@ export function clampPreviewMiniPlayerPosition(
 /** Clamp per layout without persisting so narrow containers preserve the chosen width. */
 export function resolvePreviewMiniPlayerFrame(input: {
   readonly width: number | null;
+  /** Set for a freely sized player; otherwise the height follows the source's shape. */
+  readonly height?: number | null;
   readonly position: PreviewMiniPlayerPosition | null;
   readonly source: PreviewMiniPlayerSize;
   readonly container: PreviewMiniPlayerSize;
@@ -234,21 +253,22 @@ export function resolvePreviewMiniPlayerFrame(input: {
 }): PreviewMiniPlayerFrame {
   const {
     width,
+    height,
     position,
     source,
     container,
     obstacles = NO_PREVIEW_MINI_PLAYER_OBSTACLES,
   } = input;
-  const size = fitPreviewMiniPlayerWidth(
-    width ?? defaultPreviewMiniPlayerWidth(source),
-    source,
-    availableArea(
-      container,
-      position && width ? { composer: obstacles.composer, detailsCard: null } : obstacles,
-      position && width ? spanOf(position.x, width) : null,
-    ),
-    width ?? undefined,
+  const max = availableArea(
+    container,
+    position && width ? { composer: obstacles.composer, detailsCard: null } : obstacles,
+    position && width ? spanOf(position.x, width) : null,
   );
+  const desiredWidth = width ?? defaultPreviewMiniPlayerWidth(source);
+  const size =
+    height == null
+      ? fitPreviewMiniPlayerWidth(desiredWidth, source, max, width ?? undefined)
+      : fitPreviewMiniPlayerSize({ width: desiredWidth, height }, max);
   const { detailsCard } = obstacles;
   const anchored =
     position ??
@@ -268,6 +288,8 @@ export function resizePreviewMiniPlayer(input: {
   readonly source: PreviewMiniPlayerSize;
   readonly container: PreviewMiniPlayerSize;
   readonly obstacles?: PreviewMiniPlayerObstacles;
+  /** False sizes each axis independently instead of keeping the source's shape. */
+  readonly lockAspectRatio?: boolean;
 }): PreviewMiniPlayerFrame {
   const {
     start,
@@ -276,6 +298,7 @@ export function resizePreviewMiniPlayer(input: {
     source,
     container,
     obstacles = NO_PREVIEW_MINI_PLAYER_OBSTACLES,
+    lockAspectRatio = true,
   } = input;
   const east = direction.includes("east");
   const west = direction.includes("west");
@@ -311,12 +334,14 @@ export function resizePreviewMiniPlayer(input: {
       : horizontal
         ? desiredWidth
         : desiredHeight * aspectRatio;
-  const size = fitPreviewMiniPlayerWidth(
-    desired,
-    source,
-    max,
-    Math.min(start.width, minimumPreviewMiniPlayerWidth(source)),
-  );
+  const size = lockAspectRatio
+    ? fitPreviewMiniPlayerWidth(
+        desired,
+        source,
+        max,
+        Math.min(start.width, minimumPreviewMiniPlayerWidth(source)),
+      )
+    : fitPreviewMiniPlayerSize({ width: desiredWidth, height: desiredHeight }, max);
   const position = clampPreviewMiniPlayerPosition(
     { x: west ? right - size.width : start.x, y: north ? bottom - size.height : start.y },
     container,

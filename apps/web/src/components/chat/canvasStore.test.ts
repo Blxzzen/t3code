@@ -25,7 +25,7 @@ const measurements = (width: number, height = 900): ChatCanvasMeasurements => ({
   findBar: null,
 });
 const preview: ChatCanvasPreview = {
-  key: "browser:one",
+  key: "device:one",
   width: 320,
   position: null,
   source: { width: 1600, height: 1000 },

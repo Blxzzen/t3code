@@ -39,6 +39,18 @@ describe("stepPreviewMiniPlayerGesture", () => {
     const step = stepPreviewMiniPlayerGesture(gesture, pointer, container);
     expect(step).toEqual({ kind: "resize", frame: { x: 936, y: 393, width: 328, height: 219 } });
   });
+
+  it("sizes a freeform gesture per axis until Shift holds the starting shape", () => {
+    const freeform = { ...gesture, freeform: true };
+    const uneven = { ...pointer, clientY: 423 };
+    expect(stepPreviewMiniPlayerGesture(freeform, uneven, container)).toEqual({
+      kind: "resize",
+      frame: { x: 936, y: 423, width: 328, height: 189 },
+    });
+    const locked = stepPreviewMiniPlayerGesture(freeform, { ...uneven, shiftKey: true }, container);
+    if (locked.kind !== "resize") throw new Error("expected a resize step");
+    expect(locked.frame.width / locked.frame.height).toBeCloseTo(frame.width / frame.height, 1);
+  });
 });
 
 describe("settlePreviewMiniPlayerResize", () => {

@@ -191,6 +191,7 @@ export function useThreadPreviewCanvasSource(
   return {
     key: sourceKey,
     width: miniPlayer.width,
+    height: miniPlayer.height,
     position: miniPlayer.position,
     lastInteraction: miniPlayer.lastInteraction,
     source:
@@ -350,7 +351,6 @@ function BrowserMiniPlayer({ threadRef, tabId, miniPlayer }: Props & { readonly 
               visible={Boolean(desktopOverlay?.hasWebContents) && !loadFailed}
               cornerRadius={PREVIEW_MINI_PLAYER_CORNER_RADIUS}
               zIndex={PREVIEW_MINI_PLAYER_WEBVIEW_Z_INDEX}
-              fitSourceContent
               layoutVersion={`${frame.x}:${frame.y}`}
               className="absolute inset-0"
             />
@@ -458,6 +458,8 @@ function MiniPlayerShell({
 }) {
   const gt = useGT();
   const canvas = useChatCanvas();
+  // Browser previews size freely; device streams keep their screen's shape.
+  const browser = miniPlayer.source.kind === "browser";
   const gestureRef = useRef<PreviewMiniPlayerGesture | null>(null);
   const captureRef = useRef<HTMLElement | null>(null);
   // Touch toggles the pill after the tap's click so that click cannot land on the newly opened pill.
@@ -497,7 +499,7 @@ function MiniPlayerShell({
     if (handle?.hasPointerCapture(gesture.pointerId)) {
       handle.releasePointerCapture(gesture.pointerId);
     }
-    if (gesture.direction === null) return gesture;
+    if (gesture.direction === null || gesture.freeform) return gesture;
     useHeldSourceSize.setState((state) => (state?.key === heldSourceKey ? null : state), true);
     const settled =
       frame && container
@@ -542,10 +544,11 @@ function MiniPlayerShell({
       frame,
       direction,
       source: sourceSize,
+      freeform: browser,
       moved: false,
     };
     captureRef.current = event.currentTarget;
-    if (direction !== null) {
+    if (direction !== null && !browser) {
       useHeldSourceSize.setState({ key: heldSourceKey, source: sourceSize }, true);
     }
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -568,7 +571,13 @@ function MiniPlayerShell({
       store.move(threadRef, sourceKey, step.position);
       return;
     }
-    store.resize(threadRef, sourceKey, step.frame.width, { x: step.frame.x, y: step.frame.y });
+    store.resize(
+      threadRef,
+      sourceKey,
+      step.frame.width,
+      { x: step.frame.x, y: step.frame.y },
+      browser ? step.frame.height : undefined,
+    );
   };
 
   const endGesture = (event: ReactPointerEvent<HTMLElement>) => {
@@ -608,9 +617,15 @@ function MiniPlayerShell({
         >
           <div
             ref={handleRef}
+            data-preview-mini-player-drag
             data-pill-open={pillOpen ? "" : undefined}
-            className="group pointer-events-auto absolute z-[49] size-3 touch-none cursor-grab active:cursor-grabbing pointer-coarse:-m-2.5 pointer-coarse:size-8"
-            style={{ right: pillInset, top: pillInset }}
+            className={cn(
+              "group pointer-events-auto absolute z-[49] touch-none cursor-grab active:cursor-grabbing",
+              browser
+                ? "inset-x-2 top-1 h-7"
+                : "size-3 pointer-coarse:-m-2.5 pointer-coarse:size-8",
+            )}
+            style={browser ? undefined : { right: pillInset, top: pillInset }}
             onPointerDown={(event) => beginGesture(event, null)}
             onPointerMove={handlePointerMove}
             onPointerUp={endGesture}
